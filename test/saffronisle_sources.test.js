@@ -13,6 +13,8 @@ describe('isGovernmentUrl', () => {
     expect(isGovernmentUrl('https://www.gov.ie/en/service/12e6c0-get-a-personal-public-service-pps-number/')).toBe(true)
     expect(isGovernmentUrl('https://www.citizensinformation.ie/en/moving-country/')).toBe(true)
     expect(isGovernmentUrl('http://revenue.ie/')).toBe(true)
+    expect(isGovernmentUrl('https://www.ndls.ie/applying-for-your-first-licence.html')).toBe(true)
+    expect(isGovernmentUrl('https://www.rsa.ie/services/learner-drivers')).toBe(true)
   })
 
   it('rejects look-alikes, other sites and non-web URLs', () => {
@@ -52,6 +54,13 @@ describe('extractLinks', () => {
     expect(extractLinks(body).sort()).toEqual(
       ['https://wise.com/invite/x', 'https://www.gov.ie/pps', 'https://www.irishimmigration.ie/irp'].sort()
     )
+  })
+})
+
+describe('extractLinks with brackets in the URL', () => {
+  it('keeps the whole URL', () => {
+    const body = 'From the [RSA](https://rsa.ie/services/car-driving-lessons-(edt)/reduced-edt).'
+    expect(extractLinks(body)).toEqual(['https://rsa.ie/services/car-driving-lessons-(edt)/reduced-edt'])
   })
 })
 

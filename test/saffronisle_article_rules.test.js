@@ -71,6 +71,14 @@ describe('validateDraft', () => {
     expect(report.warnings.join(' ')).toMatch(/lastVerified/)
   })
 
+  it('warns about # headings and typed checkboxes', async () => {
+    const body = GOOD_BODY + '\n\n# Section\n\n☐ Do this\n'
+    const report = await validateDraft(fm({}) + body, { slug: 'stamp-1g-renewal' })
+    expect(report.ok).toBe(true)
+    expect(report.warnings.join(' ')).toMatch(/1 heading\(s\) use "#"/)
+    expect(report.warnings.join(' ')).toMatch(/ChecklistItem/)
+  })
+
   it('rejects MDX that would break the build', async () => {
     const report = await validateDraft(fm({ category: 'food-groceries' }) + 'Rice costs <2 euro a kilo.', {
       slug: 'rice',
