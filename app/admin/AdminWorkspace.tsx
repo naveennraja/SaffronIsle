@@ -5,22 +5,31 @@ import { LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import PublishArticleForm from './PublishArticleForm'
 import ReaderQuestions from './ReaderQuestions'
+import SaffronisleReview from './SaffronisleReview'
 
 /**
- * Everything behind the password: the publish form and the reader-questions
- * view, switched from the top bar. Publish stays the default so the screen
- * Nethra already knows is still the one she lands on.
+ * Everything behind the password: the publish form, drafts to review, and the
+ * reader-questions view, switched from the top bar. Publish stays the default
+ * at /admin so the screen Nethra already knows is still the one she lands on;
+ * /admin/saffronisle_review opens on the drafts instead.
  */
 
-type Tab = 'publish' | 'questions'
+export type Tab = 'publish' | 'review' | 'questions'
 
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: 'publish', label: 'Publish', short: 'Publish' },
+  { id: 'review', label: 'Review drafts', short: 'Review' },
   { id: 'questions', label: 'Reader questions', short: 'Questions' },
 ]
 
-export default function AdminWorkspace({ onSignOut }: { onSignOut: () => void }) {
-  const [tab, setTab] = useState<Tab>('publish')
+export default function AdminWorkspace({
+  onSignOut,
+  initialTab = 'publish',
+}: {
+  onSignOut: () => void
+  initialTab?: Tab
+}) {
+  const [tab, setTab] = useState<Tab>(initialTab)
 
   const actions = (
     <div className="flex items-center gap-1 sm:gap-2">
@@ -53,6 +62,7 @@ export default function AdminWorkspace({ onSignOut }: { onSignOut: () => void })
     </div>
   )
 
+  if (tab === 'review') return <SaffronisleReview topBarActions={actions} />
   return tab === 'publish' ? (
     <PublishArticleForm topBarActions={actions} />
   ) : (

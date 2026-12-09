@@ -40,3 +40,6 @@ agents.md
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude Code: per-machine permissions, not part of the project
+.claude/settings.local.json

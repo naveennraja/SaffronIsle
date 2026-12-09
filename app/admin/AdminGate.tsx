@@ -3,7 +3,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { AlertCircle, Loader2, Lock } from 'lucide-react'
 import AdminShell, { AdminMark, inputClass, primaryButtonClass } from './AdminShell'
-import AdminWorkspace from './AdminWorkspace'
+import AdminWorkspace, { type Tab } from './AdminWorkspace'
 
 type AuthStatus = 'idle' | 'auth'
 
@@ -15,7 +15,7 @@ type AuthStatus = 'idle' | 'auth'
  * attaches to the later requests on its own. Nothing here holds the password
  * in component state afterwards, and no other component receives it.
  */
-export default function AdminGate() {
+export default function AdminGate({ initialTab }: { initialTab?: Tab } = {}) {
   const [password, setPassword] = useState('')
   const [authed, setAuthed] = useState(false)
   const [authError, setAuthError] = useState('')
@@ -188,5 +188,5 @@ export default function AdminGate() {
     )
   }
 
-  return <AdminWorkspace onSignOut={handleSignOut} />
+  return <AdminWorkspace onSignOut={handleSignOut} initialTab={initialTab} />
 }
