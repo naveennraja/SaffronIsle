@@ -40,3 +40,12 @@ agents.md
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Claude Code: per-machine permissions, not part of the project
+.claude/settings.local.json
+
+# Working files Claude Desktop leaves while preparing a draft (the real draft lives
+# on a saffronisle_draft/ branch). drafts/*.docx stays tracked: the nightly
+# script publishes those.
+drafts/*.mdx
+drafts/saffronisle_images/

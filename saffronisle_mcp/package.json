@@ -1,0 +1,19 @@
+{
+  "name": "saffronisle_mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that drafts Saffron Isle articles for Nethra's review. It can never publish.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "smoke": "node smoke/smoke.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

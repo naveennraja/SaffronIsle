@@ -4,6 +4,8 @@ import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
 import { getCategorySlugs } from './categories'
+// Plain CommonJS module, shared with the saffronisle_mcp draft validator
+import { frontmatterError } from './saffronisle_article_rules.js'
 // Plain CommonJS module, shared with the scheduling workflow script
 import { isPublished } from './publish-date.js'
 import { readTime } from './utils'
@@ -11,39 +13,14 @@ import type { Article, ArticleMeta, ArticleFrontmatter } from './types'
 
 const CONTENT_DIR = path.join(process.cwd(), 'content/articles')
 
-const REQUIRED_FIELDS: (keyof ArticleFrontmatter)[] = [
-  'title',
-  'description',
-  'date',
-  'category',
-  'author',
-  'coverImage',
-  'coverAlt',
-]
-
 function validateFrontmatter(
   data: Record<string, unknown>,
   filePath: string
 ): ArticleFrontmatter {
-  for (const field of REQUIRED_FIELDS) {
-    if (!data[field] || typeof data[field] !== 'string') {
-      throw new Error(
-        `Article "${filePath}" is missing required frontmatter field: ${field}`
-      )
-    }
-  }
-  const validCategories = getCategorySlugs()
-  if (!validCategories.includes(data.category as string)) {
-    throw new Error(
-      `Article "${filePath}" has invalid category "${data.category}". Must be one of: ${validCategories.join(', ')}`
-    )
-  }
-  if (typeof data.title === 'string' && data.title.length > 80) {
-    throw new Error(`Article "${filePath}" title exceeds 80 characters`)
-  }
-  if (typeof data.description === 'string' && data.description.length > 160) {
-    throw new Error(`Article "${filePath}" description exceeds 160 characters`)
-  }
+  // The rules live in one shared module so the saffronisle_mcp draft validator
+  // applies exactly what this build enforces.
+  const error = frontmatterError(data, filePath)
+  if (error) throw new Error(error)
   return data as unknown as ArticleFrontmatter
 }
 
