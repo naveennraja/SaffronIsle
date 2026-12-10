@@ -59,6 +59,12 @@ describe('findCoverage', () => {
     expect(result.matches[0].slug).toBe('irp-appointment-dublin')
   })
 
+  it('is not fooled by a shared year or one common word', () => {
+    const guide = article({ slug: 'guide', title: 'Student guide 2026', description: 'Moving here.', tags: [], body: 'Studying in Dublin and what it will cost.' })
+    expect(findCoverage('Cost of studying in Finland for Indian students 2026', [guide], { today: '2026-12-08' }).verdict).toBe('new')
+    expect(findCoverage('Student guide', [guide], { today: '2026-12-08' }).verdict).toBe('update')
+  })
+
   it('says new when nothing matches', () => {
     const result = findCoverage('Hiking the Wicklow Way', [article({}), groceries], { today: '2026-12-08' })
     expect(result.verdict).toBe('new')

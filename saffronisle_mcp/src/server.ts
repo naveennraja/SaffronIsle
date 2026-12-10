@@ -201,7 +201,8 @@ server.registerTool(
     description:
       'Recent news that Indians moving to or living in Ireland may need an article about: the Irish Immigration ' +
       'Service news feed (official) and Google News searches on visas, permits, students and the Indian community. ' +
-      'Each story says whether Saffron Isle already covers it (new / related / already covered). These are ideas, ' +
+      'Only news about Ireland, official notices first, with stories on the same topic combined. ' +
+      'Each topic says whether Saffron Isle already covers it (new / related / already covered). These are ideas, ' +
       'not sources: immigration facts must still come from government pages.',
     inputSchema: {
       days: z.number().int().min(1).max(60).default(14).describe('How far back to look'),
@@ -220,8 +221,9 @@ server.registerTool(
   {
     title: 'Find a cover photo',
     description:
-      'Searches Pexels for landscape photos big enough for a 1200×630 cover. Pexels photos are free to use on ' +
-      'the site; the photographer is credited under the photo. Needs SAFFRONISLE_PEXELS_KEY. Look at the previews ' +
+      'Searches for free-to-use landscape photos big enough for a 1200×630 cover: Creative Commons photos from ' +
+      'Openverse, or Pexels if SAFFRONISLE_PEXELS_KEY is set. Simple words work best. The photographer is credited ' +
+      'under the photo. Check that the photo really shows the place it should. Look at the previews ' +
       'before choosing: no readable number plates, private people\'s faces or brand logos.',
     inputSchema: {
       query: z.string().min(2).describe('What the photo should show, e.g. "Dublin street rain" or "learner driver car"'),
@@ -244,11 +246,11 @@ server.registerTool(
   {
     title: 'Download the chosen cover photo',
     description:
-      'Downloads a Pexels photo chosen with saffronisle_find_images, cropped to 1200×630, to a folder on this ' +
+      'Downloads a photo chosen with saffronisle_find_images, cropped to 1200×630, to a folder on this ' +
       'computer (not the repo). Returns the image entry to pass to saffronisle_save_draft unchanged, with the ' +
       'credit, link and licence filled in.',
     inputSchema: {
-      photoId: z.number().int().positive().describe('The photo id from saffronisle_find_images'),
+      photoId: z.string().describe('The photo id from saffronisle_find_images'),
       slug: z.string().describe('The article slug; the photo is saved as /images/articles/<slug>.jpg'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -435,7 +437,7 @@ Work through these steps, in order:
 2. Research. For anything about visas, stamps, IRP, permits, PPS, citizenship or other immigration rules, use saffronisle_fetch_source with requireGovernment: true and use only those pages for those facts. Note each URL and the date you read it. If a site refuses the fetch, ask me to paste the page.
 3. ${personalTip ? `Include this tip from Nethra, in her words: "${personalTip}"` : "Ask me for a personal tip or experience from Nethra to include. Don't publish purely generated text. If none is available, say so in the note to Nethra."}
 4. Write the .mdx file. If you are updating an existing article, start from saffronisle_get_article, keep the same slug and keep its original date: never change date on an update. Approval sets lastUpdated automatically and adds no new publish-log entry. Frontmatter: title (max 80 characters), description (max 160), date (today for a new article, YYYY-MM-DD, quoted), category, author "Nethra Bhaskar", coverImage, coverAlt, and lastVerified (the date you checked the facts against their sources; required in spirit for visa articles, and shown on the page as "Facts checked against official sources on …"). The sources you pass to save_draft are listed at the end of the article and the cover credit under the photo, automatically. Link every government source inline. Visa articles end with a line saying the article is general information, not legal advice. Use ## for section headings and ### below them, never # (the page title is the only top-level heading, and the table of contents is built from ## and ###). For checklists use <ChecklistItem id="unique-id">text</ChecklistItem>, one per item, not typed boxes. You can also use <Callout type="tip|warning|info"> and <AffiliateCTA> (affiliate: true if used).
-5. Cover image: use saffronisle_find_images, check the previews (no readable number plates, private people's faces or brand logos), then saffronisle_download_image and pass its "image" result to save_draft as it is. The credit appears under the photo automatically. If image search is not set up, ask me for a photo with a licence that allows it (Unsplash or Pexels) and its photographer, link and licence. Never take images from Google Images or other sites.
+5. Cover image: use saffronisle_find_images, check the previews (no readable number plates, private people's faces or brand logos), then saffronisle_download_image and pass its "image" result to save_draft as it is. The credit appears under the photo automatically. If no photo fits, ask me for a photo with a licence that allows it (Unsplash or Pexels) and its photographer, link and licence. Never take images from Google Images or other sites.
 6. Call saffronisle_validate_article and fix every error.
 7. Call saffronisle_save_draft with the sources, the image and a short note to Nethra. Tell me the review link.
 

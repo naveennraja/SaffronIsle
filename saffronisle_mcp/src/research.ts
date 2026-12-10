@@ -8,6 +8,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+// Already installed: Next.js uses it to resize the site's images.
+import sharp from 'sharp'
 import trends from '../../lib/saffronisle_trends.js'
 import images from '../../lib/saffronisle_images.js'
 import categorySlugs from '../../lib/category-slugs.js'
@@ -24,10 +26,13 @@ export const findImages = (query: string, perPage?: number) => images.searchImag
  * a folder outside the repo, and returns the image entry to pass to
  * saffronisle_save_draft as it is.
  */
-export async function downloadCover(photoId: number, slug: string) {
+export async function downloadCover(photoId: string, slug: string) {
   if (!categorySlugs.isValidSlug(slug)) throw new Error(`Slug "${slug}" may only use lower-case letters, digits and hyphens.`)
   const photo = await images.getImage(photoId, { key: pexelsKey() })
-  const bytes = await images.downloadImage(photo)
+  const original = await images.downloadImage(photo)
+  const { width, height } = images.COVER
+  // rotate() applies the camera's orientation; 'attention' keeps the busiest part in frame.
+  const bytes = await sharp(original).rotate().resize(width, height, { fit: 'cover', position: 'attention' }).jpeg({ quality: 82 }).toBuffer()
   const dir = path.join(os.tmpdir(), 'saffronisle_images')
   fs.mkdirSync(dir, { recursive: true })
   const file = path.join(dir, `${slug}.jpg`)
@@ -56,16 +61,18 @@ export function formatTrends(found: TrendResult, days: number): string {
   if (!found.items.length) {
     lines.push(`No relevant stories in the last ${days} days.`)
   } else {
-    lines.push(`${found.items.length} recent stories (last ${days} days), newest first:`, '')
+    lines.push(`${found.items.length} topics in the news in Ireland (last ${days} days), official notices first, then newest:`, '')
     for (const t of found.items) {
       const cov = t.coverage.article
         ? `${VERDICT[t.coverage.verdict]} "${t.coverage.article.title}" (slug: ${t.coverage.article.slug})`
         : VERDICT.new
       lines.push(
-        `  • ${t.title}`,
-        `    ${[t.publishedOn, t.publisher || t.feed, t.official ? 'OFFICIAL' : ''].filter(Boolean).join(' · ')}`,
+        `  • ${t.official ? 'OFFICIAL: ' : ''}${t.title}`,
+        `    ${[t.publishedOn, t.sources.length > 1 ? `${t.sources.length} sources` : t.publisher].filter(Boolean).join(' · ')}`,
         `    Saffron Isle: ${cov}`,
-        `    ${t.url}`
+        ...(t.sources.length > 1 ? t.sources.slice(0, 5).map((s) => `      - ${s.publisher}: ${s.title} (${s.publishedOn})\n        ${s.url}`) : [`    ${t.url}`]),
+        ...(t.sources.length > 5 ? [`      … and ${t.sources.length - 5} more`] : []),
+        ''
       )
     }
   }
@@ -83,11 +90,12 @@ export function formatTrends(found: TrendResult, days: number): string {
 export function formatImages(query: string, list: Candidate[]): string {
   if (!list.length) return `No landscape photos big enough for a cover were found for "${query}". Try other words.`
   return [
-    `${list.length} photo(s) for "${query}" (Pexels, free to use; credit the photographer):`,
+    `${list.length} photo(s) for "${query}" (${list[0].library}, free to use; the photographer is credited under the photo):`,
     '',
     ...list.flatMap((p) => [
       `  • Photo ${p.id}: ${p.description || '(no description)'}`,
       `    by ${p.photographer} · ${p.width}×${p.height} · ${p.pageUrl}`,
+      `    licence: ${p.licence}`,
       `    preview: ${p.previewUrl}`,
     ]),
     '',

@@ -115,3 +115,15 @@ describe('credit and sources fields', () => {
     }
   })
 })
+
+describe('a missing or wrong category', () => {
+  const draft = (line) => ['---', 'title: "T"', 'description: "D"', 'date: "2026-12-09"', line, 'author: "Nethra Bhaskar"', 'coverImage: "/images/articles/x.jpg"', 'coverAlt: "A"', '---', '', 'Body.'].join('\n')
+
+  it('is explained without a placeholder path', async () => {
+    const missing = (await validateDraft(draft(''), { slug: 'x' })).errors.join(' ')
+    expect(missing).toMatch(/has no category\. Add one of: .*visa/)
+    const wrong = (await validateDraft(draft('category: "cars"'), { slug: 'x' })).errors.join(' ')
+    expect(wrong).toMatch(/invalid category "cars"/)
+    expect(missing + wrong).not.toContain('?')
+  })
+})

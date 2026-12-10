@@ -6,9 +6,9 @@ An MCP server that helps Claude research and draft Saffron Isle articles. **It c
 
 | Tool | What it does |
 |---|---|
-| `saffronisle_get_trending_topics` | Recent stories from the Irish Immigration Service news feed (official) and Google News searches, each marked "not covered yet", "related to" or "already covered by" an existing article. Ideas only, never a source for an immigration fact |
-| `saffronisle_find_images` | Searches Pexels for landscape photos big enough for a 1200×630 cover, with photographer, link and licence. Needs `SAFFRONISLE_PEXELS_KEY` |
-| `saffronisle_download_image` | Downloads the chosen Pexels photo, cropped to 1200×630, to a temp folder outside the repo, and returns the image entry for `save_draft` with the credit filled in |
+| `saffronisle_get_trending_topics` | Recent news about Ireland from the Irish Immigration Service feed (official, listed first) and Google News, with stories on the same topic combined. Each is marked "not covered yet", "related to" or "already covered by" an existing article. Ideas only, never a source for an immigration fact |
+| `saffronisle_find_images` | Searches for free-to-use landscape photos big enough for a 1200×630 cover, with photographer, link and licence. Uses Openverse (no key needed), or Pexels if `SAFFRONISLE_PEXELS_KEY` is set |
+| `saffronisle_download_image` | Downloads the chosen photo, cropped to 1200×630, to a temp folder outside the repo, and returns the image entry for `save_draft` with the credit filled in |
 | `saffronisle_list_articles` | Articles in this checkout, with counts per category and published/scheduled status |
 | `saffronisle_get_article` | One article's frontmatter and MDX body |
 | `saffronisle_check_existing_coverage` | Given a topic, says `new`, `related` or `update` and flags matching articles that may be out of date |
@@ -39,7 +39,7 @@ npm install
 npm run smoke      # starts the server and calls every tool once
 ```
 
-The draft tools need a GitHub token. Create a **fine-grained** token for `naveennraja/SaffronIsle` only, with *Contents* and *Pull requests* set to read and write, and pass it in the `"env"` block of the Claude Desktop config (below). Optional: `SAFFRONISLE_GITHUB_REPO`, `SAFFRONISLE_SITE_URL`, and `SAFFRONISLE_PEXELS_KEY` for image search (a free key from https://www.pexels.com/api/). Spaces, tabs and line breaks around these values are ignored.
+The draft tools need a GitHub token. Create a **fine-grained** token for `naveennraja/SaffronIsle` only, with *Contents* and *Pull requests* set to read and write, and pass it in the `"env"` block of the Claude Desktop config (below). Optional: `SAFFRONISLE_GITHUB_REPO`, `SAFFRONISLE_SITE_URL`, and `SAFFRONISLE_PEXELS_KEY` to search Pexels instead of Openverse (Pexels had paused new keys on 2026-12-10). Spaces, tabs and line breaks around these values are ignored.
 
 **Keep the token out of the repo folder.** "Can't publish" is a rule in this code, not a GitHub permission: the token can write to `main`. Inside Claude Desktop, Claude can only use these tools, so the rule holds. An agent with file access to this folder (Claude Code) could read a token stored here and use it directly. So there is no `.env` support, and the server reads the token only from the environment Claude Desktop starts it with.
 
@@ -64,8 +64,7 @@ Add this to `~/Library/Application Support/Claude/claude_desktop_config.json`, t
       "command": "/Users/<you>/.nvm/versions/node/v24.2.0/bin/node",
       "args": ["/Volumes/Projects/Nethra/SaffronIsle/saffronisle_mcp/src/server.ts"],
       "env": {
-        "SAFFRONISLE_GITHUB_TOKEN": "github_pat_...",
-        "SAFFRONISLE_PEXELS_KEY": "..."
+        "SAFFRONISLE_GITHUB_TOKEN": "github_pat_..."
       }
     }
   }
@@ -96,6 +95,6 @@ After this, even if the drafts token leaked, it could open branches and pull req
 - Some government sites refuse automated requests (gov.ie answered 403 in testing). The fetcher identifies itself honestly and does not try to get round that. When a site refuses, read the page some other way and still cite its URL. The validator checks the link, not how the page was read.
 - PDFs are not supported yet.
 - Topic ideas come from the Irish Immigration Service feed and Google News. Reddit refuses automated feed requests (its API needs an app registration), and gov.ie and citizensinformation.ie block them, so those are not included.
-- Image search covers Pexels only. Unsplash's API terms require hotlinking their image URLs, and the site serves its own copy, so an Unsplash photo has to be picked by hand and credited the same way.
+- Image search uses Openverse (Creative Commons: CC0, public domain and CC BY only). Its photos vary in quality, and a search can return the wrong place, so look before choosing. Unsplash's API terms require hotlinking their image URLs, and the site serves its own copy, so an Unsplash photo has to be picked by hand and credited the same way.
 - Nethra is not notified of new drafts yet (decision pending). Claude says so after saving, so tell her yourself.
 - Through a VPN (NordVPN here), npm and Node can time out: the tunnel has no working IPv6 and IPv4 is slow, and Node gives up too early. Disconnect while installing, or run `export NODE_OPTIONS="--no-network-family-autoselection --dns-result-order=ipv4first"` first.
