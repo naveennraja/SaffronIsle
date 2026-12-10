@@ -76,7 +76,7 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 - [ ] **More urgent now:** the site's own `GITHUB_TOKEN` on Vercel is still the classic `ghp_` token, and the review page's Approve publishes with it. Swap it for a fine-grained one for this repo (Contents + Pull requests read/write).
 - [ ] **Naveen:** later, stronger: give the MCP server its own GitHub identity (second account or GitHub App) and a ruleset on `main` that blocks it, so "can't publish" is enforced by GitHub, not only by the code. Step-by-step in saffronisle_mcp/README.md ("Making "can't publish" a GitHub rule"); needs a second account, so it is Naveen's to do.
 - [x] Create the `saffronisle_mcp` branch. Nothing goes to `main` until reviewed. (2026-12-08)
-- [ ] **Naveen:** get a free Pexels API key (`SAFFRONISLE_PEXELS_KEY`, Claude Desktop config "env" block). Unsplash dropped: its API terms require hotlinking
+- [x] Photo search key: not needed. Pexels has paused new keys (2026-12-10), so search uses Openverse, which needs none. Unsplash dropped: its API terms require hotlinking
 
 ---
 
@@ -117,7 +117,7 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 
 ## Phase 2: images and credits
 
-- [x] `saffronisle_find_images` + `saffronisle_download_image`: Pexels search (landscape, big enough to crop), photographer, link and licence; download cropped to 1200×630 outside the repo, ready for save_draft. Waiting on the Pexels key to use for real
+- [x] `saffronisle_find_images` + `saffronisle_download_image`: Openverse search, or Pexels with a key (landscape, big enough to crop), photographer, link and licence; download cropped to 1200×630 outside the repo, ready for save_draft.
 - [x] Add optional frontmatter fields: `coverCredit`, `coverCreditUrl`, `sources`, `lastVerified` (types, validation, article page and draft preview). save_draft fills credit and sources from what Claude attaches
 - [x] Show image credits (under the cover) and "Facts checked against official sources on <date>" (any article with lastVerified); Sources list at the end, government pages marked Official
 - [ ] Never use images from Google Images or other sites without a licence. A citation is not permission.
@@ -164,3 +164,4 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 - 2026-12-08: Rest of Phase 1 built: draft tools, review page (/admin/saffronisle_review, Review drafts tab), preview, approve/changes/reject, writing prompt. 256 tests, tsc, eslint and build clean. Not yet run against real GitHub (waiting on the fine-grained token). Notification decision is with Naveen.
 - 2026-12-09: Fixed after review: (1) approving an update no longer re-dates the article or adds a second publish-log row; it keeps the original date and sets lastUpdated, and the writing prompt says so. (2) Approval refuses to replace a live article that changed after the draft began (e.g. a fix via the upload form) unless Nethra confirms; the review page warns. (3) Token is read only from the Claude Desktop config, no .env support. `.claude/settings.local.json` git-ignored. 261 tests, tsc, eslint, build clean. Still uncommitted.
 - 2026-12-09: First real draft (driving licence, PR #2) saved from Claude Desktop; review page merged to main and live. Vercel GITHUB_REPO had a leading tab, so settings are now trimmed everywhere they are read. On branch `saffronisle_phase2`: scheduled-update fix; Phase 2 article fields (credit, sources, lastVerified) on the page; trending topics, Pexels image search and download tools; suggest-topics prompt; README steps for the separate GitHub identity + ruleset. 284 tests, tsc (site and MCP), eslint, build clean; smoke run against the real feeds.
+- 2026-12-10: After testing: trending topics keeps only news about Ireland, combines stories on one topic and lists official notices first; coverage matching ignores years and needs two shared words outside the body; a missing category gets a clear message; photo search moved to Openverse (no key).
