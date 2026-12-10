@@ -77,6 +77,26 @@ export async function POST(req: NextRequest) {
         // real site to look at afterwards.
         return NextResponse.json({ ok: true, ...result, demo: isDemo() })
       }
+      case 'add-photo': {
+        const text = (v: unknown) => (typeof v === 'string' ? v : '')
+        const heading = Number(body.heading)
+        if (!Number.isInteger(heading) || heading < -1 || !text(body.photo)) {
+          return NextResponse.json({ ok: false, error: 'Choose a photo and where it goes.' }, { status: 400 })
+        }
+        await drafts.addPhoto(gh, {
+          number,
+          expectedSha,
+          base64: text(body.photo),
+          heading,
+          headingText: text(body.headingText),
+          alt: text(body.alt),
+          caption: text(body.caption),
+        })
+        return NextResponse.json({ ok: true })
+      }
+      case 'remove-photo':
+        await drafts.removePhoto(gh, { number, expectedSha, src: String(body.src ?? '') })
+        return NextResponse.json({ ok: true })
       case 'changes':
         await drafts.requestChanges(gh, { number, expectedSha, note })
         return NextResponse.json({ ok: true })

@@ -320,7 +320,7 @@ server.registerTool(
     description:
       'Replaces the article in an open draft with a new version, usually after Nethra asked for changes ' +
       '(see saffronisle_get_review_feedback), and sends it back to her for review. Give the whole new .mdx ' +
-      'file and a note saying what changed. sources: omit to keep the previous list. images: only new or replaced ones.',
+      'file and a note saying what changed. Start from the text in saffronisle_get_review_feedback and keep the photos Nethra added. sources: omit to keep the previous list. images: only new or replaced ones.',
     inputSchema: {
       slug: z.string(),
       mdx: z.string().describe('The whole revised .mdx file'),
@@ -366,7 +366,7 @@ server.registerTool(
     title: "Read Nethra's notes on a draft",
     description:
       "Returns a draft's status and the conversation on it: Nethra's change requests and earlier revision notes. " +
-      'Read this before revising a draft.',
+      'It also gives the current text of the draft, which may include photos Nethra added. Read this before revising a draft.',
     inputSchema: { slug: z.string() },
     annotations: { ...READ_ONLY, openWorldHint: true },
   },

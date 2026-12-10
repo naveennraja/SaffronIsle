@@ -6,6 +6,7 @@ import github from '@/lib/saffronisle_github.js'
 import drafts from '@/lib/saffronisle_drafts.js'
 import rules from '@/lib/saffronisle_article_rules.js'
 import demo from '@/lib/saffronisle_demo.js'
+import photos from '@/lib/saffronisle_photos.js'
 import { readTime } from '@/lib/utils'
 import type { ArticleMeta } from '@/lib/types'
 
@@ -66,6 +67,9 @@ export async function loadDraftForReview(number: number) {
     note: draft.meta.note,
     sources: draft.meta.sources,
     images: draft.meta.images,
+    /** Where a photo can go, and the ones Nethra has added. */
+    headings: photos.listHeadings(draft.mdx),
+    photos: photos.listPhotos(draft.mdx).map(({ src, alt, caption, under }) => ({ src, alt, caption, under })),
     checks: { ok: report.ok, errors: report.errors, warnings: report.warnings },
     conversation: draft.conversation as { kind: 'nethra' | 'claude' | 'decision'; at: string; text: string }[],
   }

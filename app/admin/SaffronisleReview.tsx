@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import AdminShell, { AdminSection, AdminTopBar, inputClass, primaryButtonClass } from './AdminShell'
+import SaffronislePhotos from './SaffronislePhotos'
 import { cn } from '@/lib/utils'
 import type { DraftForReview } from '@/lib/saffronisle_review'
 
@@ -241,6 +242,13 @@ function DraftDetail({ number, onBack }: { number: number; onBack: () => void })
         Read the draft
         <ExternalLink className="h-3.5 w-3.5" aria-hidden />
       </a>
+
+      {d.open && (
+        <SaffronislePhotos
+          draft={d}
+          onChanged={async () => setLoad({ state: 'ready', data: await fetchDraft() })}
+        />
+      )}
 
       {d.note && (
         <AdminSection title="Note from Claude" icon={<MessageSquare className="h-5 w-5" />}>

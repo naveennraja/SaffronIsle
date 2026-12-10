@@ -89,6 +89,10 @@ Today the drafts token belongs to the repo owner, so GitHub would let it write t
 
 After this, even if the drafts token leaked, it could open branches and pull requests but never change the live site.
 
+## Photos inside an article
+
+Nethra adds these on the review page ("Photos in the article"): choose a photo, the heading it goes under, and a caption. The browser shrinks it and the server strips its metadata, including where it was taken, because drafts are public on GitHub. Photos are saved as `public/images/articles/<slug>/photo-<hash>.jpg`, up to 8 per draft. `saffronisle_revise_draft` refuses a version that drops one.
+
 ## Known limits
 
 - It reads articles from the local disk, so its answers match the branch you have checked out. Pull `main` first.
