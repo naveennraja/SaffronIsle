@@ -29,5 +29,7 @@ await call('saffronisle_validate_article', {
   mdx: '---\ntitle: "PPS"\ndescription: "d"\ndate: "2026-12-08"\ncategory: "visa"\nauthor: "Nethra Bhaskar"\ncoverImage: "/images/articles/x.jpg"\ncoverAlt: "x"\n---\nGet your PPS number first.\n',
 })
 await call('saffronisle_list_drafts', {})
+await call('saffronisle_get_trending_topics', { days: 14 })
+await call('saffronisle_find_images', { query: 'Dublin street' })
 console.log('\nprompts:', (await client.listPrompts()).prompts.map((p) => p.name).join(', '))
 await client.close()

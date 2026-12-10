@@ -22,11 +22,24 @@ export interface ArticleFrontmatter {
   authorBio?: string
   coverImage: string
   coverAlt: string
+  /** Who took the cover photo, shown under it, e.g. "Clément Bonnet on Unsplash". */
+  coverCredit?: string
+  /** Link for the credit: the photo's page on Unsplash, Pexels, etc. */
+  coverCreditUrl?: string
+  /** The date the facts were last checked against their sources (YYYY-MM-DD). */
+  lastVerified?: string
+  /** Where the facts come from, listed at the end of the article. */
+  sources?: ArticleSource[]
   city?: 'dublin' | 'cork' | 'galway' | 'limerick' | 'all'
   featured?: boolean
   readTime?: number
   affiliate?: boolean
   sponsored?: boolean
+}
+
+export interface ArticleSource {
+  url: string
+  title?: string
 }
 
 export interface ArticleMeta extends ArticleFrontmatter {

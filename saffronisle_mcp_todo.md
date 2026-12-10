@@ -66,7 +66,7 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 - [ ] **Instagram account type:** is @saffronisle_ireland a Business or Creator account linked to a Facebook Page?
 - [x] **Who reviews:** Nethra, through the admin review page (decided 2026-12-08)
 - [ ] **How Nethra is notified of a new draft:** Naveen is deciding (2026-12-08). Options: email (needs a Brevo or Resend key; Brevo code exists but no key is set, so the newsletter is off too), WhatsApp (needs Meta Business verification), or none. Until then Claude tells whoever is using it to let Nethra know.
-- [ ] **Trend sources to start with:** immigration news pages + Reddit first, Search Console later?
+- [x] **Trend sources to start with:** Irish Immigration Service news feed + Google News searches (2026-12-09). Reddit refuses automated feed requests (429) and its API needs an app registration: Naveen to decide. gov.ie and citizensinformation.ie block automated requests (403). Search Console later.
 
 ---
 
@@ -74,9 +74,9 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 
 - [ ] Create a fine-grained token scoped to `naveennraja/SaffronIsle`: Contents (read/write) and Pull requests (read/write), as `SAFFRONISLE_GITHUB_TOKEN`. **Only in the Claude Desktop config's "env" block, never in a file in the repo** (Claude Code could read it and write to main directly).
 - [ ] **More urgent now:** the site's own `GITHUB_TOKEN` on Vercel is still the classic `ghp_` token, and the review page's Approve publishes with it. Swap it for a fine-grained one for this repo (Contents + Pull requests read/write).
-- [ ] Later, stronger: give the MCP server its own GitHub identity (second account or GitHub App) and a ruleset on `main` that blocks it, so "can't publish" is enforced by GitHub, not only by the code.
+- [ ] **Naveen:** later, stronger: give the MCP server its own GitHub identity (second account or GitHub App) and a ruleset on `main` that blocks it, so "can't publish" is enforced by GitHub, not only by the code. Step-by-step in saffronisle_mcp/README.md ("Making "can't publish" a GitHub rule"); needs a second account, so it is Naveen's to do.
 - [x] Create the `saffronisle_mcp` branch. Nothing goes to `main` until reviewed. (2026-12-08)
-- [ ] Get free API keys: Unsplash (`SAFFRONISLE_UNSPLASH_KEY`) and/or Pexels (`SAFFRONISLE_PEXELS_KEY`)
+- [ ] **Naveen:** get a free Pexels API key (`SAFFRONISLE_PEXELS_KEY`, Claude Desktop config "env" block). Unsplash dropped: its API terms require hotlinking
 
 ---
 
@@ -87,7 +87,7 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 - [x] GitHub calls for drafts are in `lib/saffronisle_github.js` (token passed in, no `server-only`), used by both the MCP server and the review route. `lib/github-repo.ts` (the publish form) is unchanged
 - [ ] Later: move the publish form onto `lib/saffronisle_github.js` too, so there is one commit implementation
 - [x] `saffronisle_list_articles` / `saffronisle_get_article`: read what is already published (local checkout; includes scheduled articles, marked)
-- [ ] `saffronisle_get_trending_topics`: immigration news pages + Reddit to start
+- [x] `saffronisle_get_trending_topics`: Irish Immigration Service feed + Google News searches, each story checked against existing articles; prompt `saffronisle_suggest_topics`
 - [x] `saffronisle_check_existing_coverage`: flag duplicates and stale articles (e.g. old fees or rules). Verdict new / related / update; staleness limit per category (visa 6 months)
 - [x] `saffronisle_fetch_source`: fetch and clean a page. Every redirect hop is re-checked; local/private addresses refused. gov.ie answered 403 to automated requests in testing, so some pages will have to be read another way. Government allowlist: irishimmigration.ie, gov.ie, enterprise.gov.ie, revenue.ie, dfa.ie, hse.ie, citizensinformation.ie (state-funded)
 - [x] `saffronisle_validate_article`: MDX compiles, frontmatter valid, and **any visa / stamp / IRP / permit / PPS mention must cite an allowlisted government domain**, or the draft is rejected
@@ -113,13 +113,13 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 
 ### Known issues (fix later)
 
-- [ ] **Updating a scheduled article** (date still in the future) is treated like a live update. The review page says "goes live straight away", but the article stays hidden until its original date. It also gets `lastUpdated` = today, which is earlier than that date, so readers would see "Last updated" before the publish date. Fix: in `approveDraft`, treat a live article whose date is after today as scheduled. Don't set `lastUpdated`, allow (or keep) the publish date, and have the review page say "scheduled for <date>". Found 2026-12-09; rare, so deferred.
+- [x] **Updating a scheduled article** (fixed 2026-12-09: it stays scheduled, keeps or moves its date, gets no lastUpdated, its publish-log row moves with it, and the review page says "scheduled for <date>") (date still in the future) is treated like a live update. The review page says "goes live straight away", but the article stays hidden until its original date. It also gets `lastUpdated` = today, which is earlier than that date, so readers would see "Last updated" before the publish date. Fix: in `approveDraft`, treat a live article whose date is after today as scheduled. Don't set `lastUpdated`, allow (or keep) the publish date, and have the review page say "scheduled for <date>". Found 2026-12-09; rare, so deferred.
 
 ## Phase 2: images and credits
 
-- [ ] `saffronisle_find_images`: Unsplash / Pexels search, returns licence, photographer and source URL
-- [ ] Add optional frontmatter fields: `coverCredit`, `coverCreditUrl`, `sources`, `lastVerified` (update `lib/types.ts` and the article page)
-- [ ] Show image credits and a "Last verified on <date>" line on visa articles
+- [x] `saffronisle_find_images` + `saffronisle_download_image`: Pexels search (landscape, big enough to crop), photographer, link and licence; download cropped to 1200×630 outside the repo, ready for save_draft. Waiting on the Pexels key to use for real
+- [x] Add optional frontmatter fields: `coverCredit`, `coverCreditUrl`, `sources`, `lastVerified` (types, validation, article page and draft preview). save_draft fills credit and sources from what Claude attaches
+- [x] Show image credits (under the cover) and "Facts checked against official sources on <date>" (any article with lastVerified); Sources list at the end, government pages marked Official
 - [ ] Never use images from Google Images or other sites without a licence. A citation is not permission.
 
 ## Phase 3: Instagram (carousel)
@@ -163,3 +163,4 @@ saffronisle_save_draft               -> validate, commit to saffronisle_draft/<s
 - 2026-12-08: Phase 1 started on branch `saffronisle_mcp`. Five read-only tools working end-to-end (list, get, coverage, fetch_source, validate). Every existing visa article fails the government-link rule, and `irp-appointment-dublin` is flagged stale (last checked 2025-05-28). Next: `save_draft`, which is waiting on the fine-grained token.
 - 2026-12-08: Rest of Phase 1 built: draft tools, review page (/admin/saffronisle_review, Review drafts tab), preview, approve/changes/reject, writing prompt. 256 tests, tsc, eslint and build clean. Not yet run against real GitHub (waiting on the fine-grained token). Notification decision is with Naveen.
 - 2026-12-09: Fixed after review: (1) approving an update no longer re-dates the article or adds a second publish-log row; it keeps the original date and sets lastUpdated, and the writing prompt says so. (2) Approval refuses to replace a live article that changed after the draft began (e.g. a fix via the upload form) unless Nethra confirms; the review page warns. (3) Token is read only from the Claude Desktop config, no .env support. `.claude/settings.local.json` git-ignored. 261 tests, tsc, eslint, build clean. Still uncommitted.
+- 2026-12-09: First real draft (driving licence, PR #2) saved from Claude Desktop; review page merged to main and live. Vercel GITHUB_REPO had a leading tab, so settings are now trimmed everywhere they are read. On branch `saffronisle_phase2`: scheduled-update fix; Phase 2 article fields (credit, sources, lastVerified) on the page; trending topics, Pexels image search and download tools; suggest-topics prompt; README steps for the separate GitHub identity + ruleset. 284 tests, tsc (site and MCP), eslint, build clean; smoke run against the real feeds.

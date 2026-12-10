@@ -13,6 +13,7 @@ import {
   requestChanges,
   reviseDraft,
   saveDraft,
+  scheduledLiveDate,
   setPublishDate,
 } from '../lib/saffronisle_drafts.js'
 import { createFakeGitHub } from './helpers/fake-github.js'
@@ -43,6 +44,8 @@ const article = ({ title = 'How to renew your Stamp 1G', category = 'visa', date
 const jpeg = Buffer.from('fake-jpeg').toString('base64')
 const withCover = [{ path: '/images/articles/stamp-1g-renewal.jpg', base64: jpeg, credit: 'Aoife M.', licence: 'Unsplash' }]
 const LOG = 'drafts/publish-log.md'
+// What saveDraft writes for article(): the cover's credit is added to the frontmatter.
+const credited = (mdx) => mdx.replace('\n---\n\n', '\ncoverCredit: "Aoife M."\n---\n\n')
 
 const repo = (files = {}) =>
   createFakeGitHub({ [LOG]: '# Publish Log\n\n| Date | Title | Category | Slug |\n|---|---|---|---|\n', ...files })
@@ -75,7 +78,8 @@ describe('saveDraft', () => {
 
     expect(gh._files('main')).not.toHaveProperty('content/articles/visa/stamp-1g-renewal.mdx')
     const files = gh._files(`${DRAFT_PREFIX}stamp-1g-renewal`)
-    expect(files['content/articles/visa/stamp-1g-renewal.mdx']).toBe(article())
+    const sourcesLine = 'sources: [{"url":"https://www.irishimmigration.ie/third-level-graduate-programme/","title":"Graduate programme"},{"url":"https://www.reddit.com/r/ireland/x"}]'
+    expect(files['content/articles/visa/stamp-1g-renewal.mdx']).toBe(credited(article()).replace('\n---\n\n', `\n${sourcesLine}\n---\n\n`))
     expect(files[COVER]).toBe('fake-jpeg')
 
     const pull = gh._pulls[0]
@@ -134,7 +138,7 @@ describe('the review loop', () => {
     const drafts = await listDrafts(gh)
     expect(drafts).toEqual([expect.objectContaining({ number, slug: 'stamp-1g-renewal', status: 'waiting for review', revision: 2 })])
     const reloaded = await loadDraft(gh, number)
-    expect(reloaded.mdx).toBe(revised)
+    expect(reloaded.mdx).toBe(credited(revised))
     expect(reloaded.conversation.map((c) => c.kind)).toEqual(['nethra', 'claude'])
   })
 
@@ -165,7 +169,7 @@ describe('approveDraft', () => {
     const result = await approveDraft(gh, { number, expectedSha: headSha })
 
     const main = gh._files('main')
-    expect(main['content/articles/visa/stamp-1g-renewal.mdx']).toBe(article())
+    expect(main['content/articles/visa/stamp-1g-renewal.mdx']).toBe(credited(article()))
     expect(main[COVER]).toBe('fake-jpeg')
     expect(main[LOG]).toContain('| 2026-12-08 | How to renew your Stamp 1G | visa | stamp-1g-renewal |')
     expect(gh._branches.get('main')).toBe(result.commitSha)
@@ -280,5 +284,108 @@ describe('approving an update to a live article', () => {
     expect(await liveChangedSinceDraft(gh, parsePullMeta(gh._pulls[0].body))).toBe(false)
     const { headSha } = await loadDraft(gh, number)
     await expect(approveDraft(gh, { number, expectedSha: headSha })).resolves.toMatchObject({ isUpdate: true })
+  })
+})
+
+describe("updating an article that is scheduled but not live yet", () => {
+  const LIVE = "content/articles/visa/stamp-1g-renewal.mdx"
+  const ROW = "| 2027-01-20 | How to renew your Stamp 1G | visa | stamp-1g-renewal |\n"
+  const scheduledRepo = () =>
+    createFakeGitHub({
+      [LOG]: "# Publish Log\n\n| Date | Title | Category | Slug |\n|---|---|---|---|\n" + ROW,
+      [LIVE]: article({ date: "2027-01-20" }),
+      [COVER]: "cover",
+    })
+
+  it("is recognised as scheduled, not live", async () => {
+    const gh = scheduledRepo()
+    await saveDraft(gh, { slug: "stamp-1g-renewal", mdx: article() })
+    const meta = parsePullMeta(gh._pulls[0].body)
+    expect(await scheduledLiveDate(gh, meta, "main", "2026-12-09")).toBe("2027-01-20")
+    expect(await scheduledLiveDate(gh, meta, "main", "2027-01-20")).toBe("")
+  })
+
+  it("keeps its scheduled date, gets no lastUpdated, and leaves the log alone", async () => {
+    const gh = scheduledRepo()
+    const logBefore = gh._files("main")[LOG]
+    const { number } = await saveDraft(gh, { slug: "stamp-1g-renewal", mdx: article({ extra: "New tip." }) + "\n" })
+    const { headSha } = await loadDraft(gh, number)
+
+    const result = await approveDraft(gh, { number, expectedSha: headSha, today: "2026-12-09" })
+
+    const published = gh._files("main")[LIVE]
+    expect(published).toContain("date: \"2027-01-20\"")
+    expect(published).not.toContain("lastUpdated")
+    expect(published).toContain("New tip.")
+    expect(gh._files("main")[LOG]).toBe(logBefore)
+    expect(result).toMatchObject({ isUpdate: true, scheduled: true, date: "2027-01-20", logRowAdded: false })
+  })
+
+  it("drops a lastUpdated Claude wrote, since the article was never live", async () => {
+    const gh = scheduledRepo()
+    const mdx = article().replace("lastVerified:", "lastUpdated: \"2026-12-09\"\nlastVerified:")
+    const { number } = await saveDraft(gh, { slug: "stamp-1g-renewal", mdx })
+    const { headSha } = await loadDraft(gh, number)
+    await approveDraft(gh, { number, expectedSha: headSha, today: "2026-12-09" })
+    expect(gh._files("main")[LIVE]).not.toContain("lastUpdated")
+  })
+
+  it("can move to a new date, which moves its publish-log row too", async () => {
+    const gh = scheduledRepo()
+    const { number } = await saveDraft(gh, { slug: "stamp-1g-renewal", mdx: article() })
+    const { headSha } = await loadDraft(gh, number)
+
+    const result = await approveDraft(gh, { number, expectedSha: headSha, publishDate: "2027-02-01", today: "2026-12-09" })
+
+    expect(gh._files("main")[LIVE]).toContain("date: \"2027-02-01\"")
+    const log = gh._files("main")[LOG]
+    expect(log).toContain("| 2027-02-01 | How to renew your Stamp 1G | visa | stamp-1g-renewal |")
+    expect(log).not.toContain("2027-01-20")
+    expect(log.match(/stamp-1g-renewal/g)).toHaveLength(1)
+    expect(result).toMatchObject({ scheduled: true, date: "2027-02-01" })
+  })
+
+  it("is a normal live update once its day has come", async () => {
+    const gh = scheduledRepo()
+    const { number } = await saveDraft(gh, { slug: "stamp-1g-renewal", mdx: article() })
+    const { headSha } = await loadDraft(gh, number)
+    const result = await approveDraft(gh, { number, expectedSha: headSha, today: "2027-01-21" })
+    expect(gh._files("main")[LIVE]).toContain("lastUpdated: \"2027-01-21\"")
+    expect(result).toMatchObject({ scheduled: false, date: "2027-01-20" })
+  })
+})
+
+describe('cover credit and sources on the published page', () => {
+  const GOV = 'https://www.irishimmigration.ie/third-level-graduate-programme/'
+
+  it('fills coverCredit, coverCreditUrl and sources from what Claude attached', async () => {
+    const gh = repo()
+    const images = [{ ...withCover[0], credit: 'Clément Bonnet on Unsplash', creditUrl: 'https://unsplash.com/photos/abc' }]
+    const { number } = await saveDraft(gh, { slug: 'stamp-1g-renewal', mdx: article(), images, sources: [{ url: GOV, title: 'Stamp 1G' }, { url: 'nope' }] })
+    const { mdx } = await loadDraft(gh, number)
+    expect(mdx).toContain('coverCredit: "Clément Bonnet on Unsplash"')
+    expect(mdx).toContain('coverCreditUrl: "https://unsplash.com/photos/abc"')
+    expect(mdx).toContain(`sources: [{"url":"${GOV}","title":"Stamp 1G"}]`)
+    // Still valid frontmatter the site can read.
+    const matter = (await import('gray-matter')).default
+    expect(matter(mdx).data.sources).toEqual([{ url: GOV, title: 'Stamp 1G' }])
+  })
+
+  it('leaves values the article already sets', async () => {
+    const gh = repo()
+    const mdx = article().replace('lastVerified:', 'coverCredit: "Nethra Bhaskar"\nlastVerified:')
+    const { number } = await saveDraft(gh, { slug: 'stamp-1g-renewal', mdx, images: withCover })
+    expect((await loadDraft(gh, number)).mdx).toContain('coverCredit: "Nethra Bhaskar"')
+    expect((await loadDraft(gh, number)).mdx).not.toContain('Aoife')
+  })
+
+  it('keeps the earlier credit and sources when a revision does not attach them again', async () => {
+    const gh = repo()
+    await saveDraft(gh, { slug: 'stamp-1g-renewal', mdx: article(), images: withCover, sources: [{ url: GOV }] })
+    const { number } = await reviseDraft(gh, { slug: 'stamp-1g-renewal', mdx: article({ extra: 'Revised.' }), note: 'shorter' })
+    const { mdx } = await loadDraft(gh, number)
+    expect(mdx).toContain('coverCredit: "Aoife M."')
+    expect(mdx).toContain(GOV)
+    expect(mdx).toContain('Revised.')
   })
 })

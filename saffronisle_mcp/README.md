@@ -6,6 +6,9 @@ An MCP server that helps Claude research and draft Saffron Isle articles. **It c
 
 | Tool | What it does |
 |---|---|
+| `saffronisle_get_trending_topics` | Recent stories from the Irish Immigration Service news feed (official) and Google News searches, each marked "not covered yet", "related to" or "already covered by" an existing article. Ideas only, never a source for an immigration fact |
+| `saffronisle_find_images` | Searches Pexels for landscape photos big enough for a 1200×630 cover, with photographer, link and licence. Needs `SAFFRONISLE_PEXELS_KEY` |
+| `saffronisle_download_image` | Downloads the chosen Pexels photo, cropped to 1200×630, to a temp folder outside the repo, and returns the image entry for `save_draft` with the credit filled in |
 | `saffronisle_list_articles` | Articles in this checkout, with counts per category and published/scheduled status |
 | `saffronisle_get_article` | One article's frontmatter and MDX body |
 | `saffronisle_check_existing_coverage` | Given a topic, says `new`, `related` or `update` and flags matching articles that may be out of date |
@@ -16,7 +19,11 @@ An MCP server that helps Claude research and draft Saffron Isle articles. **It c
 | `saffronisle_list_drafts` | Open drafts: waiting for Nethra, or changes requested |
 | `saffronisle_get_review_feedback` | Nethra's change requests on a draft |
 
-Prompt: `saffronisle_write_article` walks Claude through coverage check, government-only research, a personal tip, validation and saving.
+Prompts:
+- `saffronisle_suggest_topics`: reads the trending stories and proposes up to five topics, saying whether each is new or an update.
+- `saffronisle_write_article`: walks Claude through coverage check, government-only research, a personal tip, a cover photo, validation and saving.
+
+When a draft is saved, the cover photo's credit (`coverCredit`, `coverCreditUrl`) and the sources (`sources`) are written into the article's frontmatter unless it already sets them. The article page shows the credit under the photo, a "Facts checked against official sources on …" line when `lastVerified` is set, and a Sources list at the end with government pages marked Official.
 
 **Nothing here can publish.** Nethra approves, asks for changes or rejects at `/admin/saffronisle_review` (the "Review drafts" tab in the admin portal). Approving writes the article to `main` in one commit, the same way the publish form does, and the site redeploys. The draft logic is shared by both sides: `lib/saffronisle_drafts.js`.
 
@@ -32,11 +39,11 @@ npm install
 npm run smoke      # starts the server and calls every tool once
 ```
 
-The draft tools need a GitHub token. Create a **fine-grained** token for `naveennraja/SaffronIsle` only, with *Contents* and *Pull requests* set to read and write, and pass it in the `"env"` block of the Claude Desktop config (below). Optional: `SAFFRONISLE_GITHUB_REPO`, `SAFFRONISLE_SITE_URL`.
+The draft tools need a GitHub token. Create a **fine-grained** token for `naveennraja/SaffronIsle` only, with *Contents* and *Pull requests* set to read and write, and pass it in the `"env"` block of the Claude Desktop config (below). Optional: `SAFFRONISLE_GITHUB_REPO`, `SAFFRONISLE_SITE_URL`, and `SAFFRONISLE_PEXELS_KEY` for image search (a free key from https://www.pexels.com/api/). Spaces, tabs and line breaks around these values are ignored.
 
 **Keep the token out of the repo folder.** "Can't publish" is a rule in this code, not a GitHub permission: the token can write to `main`. Inside Claude Desktop, Claude can only use these tools, so the rule holds. An agent with file access to this folder (Claude Code) could read a token stored here and use it directly. So there is no `.env` support, and the server reads the token only from the environment Claude Desktop starts it with.
 
-The stronger fix, for later: give the server its own GitHub identity (a second account or a GitHub App) and add a ruleset on `main` that blocks it from pushing there. Then the limit is enforced by GitHub, not just by this code.
+The stronger fix is to let GitHub enforce it: see [Making "can't publish" a GitHub rule](#making-cant-publish-a-github-rule) below.
 
 ### Claude Code
 
@@ -57,17 +64,38 @@ Add this to `~/Library/Application Support/Claude/claude_desktop_config.json`, t
       "command": "/Users/<you>/.nvm/versions/node/v24.2.0/bin/node",
       "args": ["/Volumes/Projects/Nethra/SaffronIsle/saffronisle_mcp/src/server.ts"],
       "env": {
-        "SAFFRONISLE_GITHUB_TOKEN": "github_pat_..."
+        "SAFFRONISLE_GITHUB_TOKEN": "github_pat_...",
+        "SAFFRONISLE_PEXELS_KEY": "..."
       }
     }
   }
 }
 ```
 
+## Making "can't publish" a GitHub rule
+
+Today the drafts token belongs to the repo owner, so GitHub would let it write to `main`; only this code stops it. To have GitHub stop it, give the drafts their own account and block that account from `main`. About 15 minutes, all on github.com:
+
+1. **Create a second GitHub account** for the drafts, e.g. `saffronisle-drafts`, with its own email address. Turn on two-factor authentication.
+2. **Invite it to the repo.** Signed in as the owner: SaffronIsle → Settings → Collaborators → Add people → the new account. Accept the invitation while signed in as the new account. Personal repos give collaborators write access.
+3. **Protect `main` with a ruleset.** Signed in as the owner: Settings → Rules → Rulesets → New ruleset → New branch ruleset.
+   - Name: `protect main`. Enforcement status: **Active**.
+   - Bypass list: **Add bypass → Repository admin**. That is the owner, so the review page's Approve (which uses the owner's `GITHUB_TOKEN` on Vercel) and normal merges still work.
+   - Target branches: **Add target → Include default branch**.
+   - Rules: tick **Restrict updates**, **Restrict deletions** and **Block force pushes**. Leave the rest. Create.
+4. **Make the drafts token on the new account.** Signed in as `saffronisle-drafts`: Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token (classic). Scope: **`public_repo`** only. Set an expiry. (Fine-grained tokens cannot be used on a repo owned by another personal account, so this one has to be classic. It is safe because this account can reach nothing but SaffronIsle, and the ruleset keeps it off `main`. If the repo is ever made private, the scope has to be `repo` instead.)
+5. **Swap the token in Claude Desktop**: put the new token in `SAFFRONISLE_GITHUB_TOKEN` in the config, then quit and reopen Claude Desktop.
+6. **Retire the old drafts token**: on the owner's account, delete the fine-grained token Claude Desktop used before (if it is the same one as `GITHUB_TOKEN` on Vercel and in `.env.local`, keep it for the site and just remove it from the Claude Desktop config).
+7. **Check**: in Claude Desktop, save or revise a draft; it should work, and the pull request should show `saffronisle-drafts` as its author. The ruleset page should list `main` as protected.
+
+After this, even if the drafts token leaked, it could open branches and pull requests but never change the live site.
+
 ## Known limits
 
 - It reads articles from the local disk, so its answers match the branch you have checked out. Pull `main` first.
 - Some government sites refuse automated requests (gov.ie answered 403 in testing). The fetcher identifies itself honestly and does not try to get round that. When a site refuses, read the page some other way and still cite its URL. The validator checks the link, not how the page was read.
 - PDFs are not supported yet.
+- Topic ideas come from the Irish Immigration Service feed and Google News. Reddit refuses automated feed requests (its API needs an app registration), and gov.ie and citizensinformation.ie block them, so those are not included.
+- Image search covers Pexels only. Unsplash's API terms require hotlinking their image URLs, and the site serves its own copy, so an Unsplash photo has to be picked by hand and credited the same way.
 - Nethra is not notified of new drafts yet (decision pending). Claude says so after saving, so tell her yourself.
 - Through a VPN (NordVPN here), npm and Node can time out: the tunnel has no working IPv6 and IPv4 is slow, and Node gives up too early. Disconnect while installing, or run `export NODE_OPTIONS="--no-network-family-autoselection --dns-result-order=ipv4first"` first.

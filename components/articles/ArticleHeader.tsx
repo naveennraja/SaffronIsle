@@ -1,8 +1,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { getCategoryBySlug } from '@/lib/categories'
 import { Badge } from '@/components/ui/Badge'
+import { formatDate } from '@/lib/utils'
 import { ArticleMeta } from './ArticleMeta'
 import type { ArticleMeta as ArticleMetaType } from '@/lib/types'
 
@@ -58,18 +59,44 @@ export function ArticleHeader({ article }: ArticleHeaderProps) {
 
       <div className="mb-6">
         <ArticleMeta article={article} />
+        {article.lastVerified && (
+          <p className="mt-2 flex items-center gap-1.5 text-small text-emerald-dark">
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
+            Facts checked against official sources on{' '}
+            <time dateTime={article.lastVerified}>{formatDate(article.lastVerified)}</time>
+          </p>
+        )}
       </div>
 
-      <div className="relative aspect-video overflow-hidden rounded-2xl bg-mist">
-        <Image
-          src={article.coverImage}
-          alt={article.coverAlt}
-          fill
-          className="object-cover"
-          priority
-          sizes="(max-width: 1024px) 100vw, 896px"
-        />
-      </div>
+      <figure>
+        <div className="relative aspect-video overflow-hidden rounded-2xl bg-mist">
+          <Image
+            src={article.coverImage}
+            alt={article.coverAlt}
+            fill
+            className="object-cover"
+            priority
+            sizes="(max-width: 1024px) 100vw, 896px"
+          />
+        </div>
+        {article.coverCredit && (
+          <figcaption className="mt-2 text-right text-xs text-gray-500">
+            Photo:{' '}
+            {article.coverCreditUrl ? (
+              <a
+                href={article.coverCreditUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gray-500 underline hover:text-emerald-dark"
+              >
+                {article.coverCredit}
+              </a>
+            ) : (
+              article.coverCredit
+            )}
+          </figcaption>
+        )}
+      </figure>
     </header>
   )
 }

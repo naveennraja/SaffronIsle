@@ -6,6 +6,7 @@ import { SESSION_COOKIE, verifySessionToken } from '@/lib/admin-auth.js'
 import { loadDraftPreview } from '@/lib/saffronisle_review'
 import { ArticleHeader } from '@/components/articles/ArticleHeader'
 import { ArticleBody } from '@/components/articles/ArticleBody'
+import { ArticleSources } from '@/components/articles/ArticleSources'
 
 /**
  * A draft rendered exactly as the article will look once published: the same
@@ -65,6 +66,7 @@ export default async function DraftPreviewPage({ params }: PageProps) {
         <div className="mx-auto max-w-2xl">
           <ArticleBody content={draft.content} />
         </div>
+        <ArticleSources sources={draft.meta.sources} />
       </article>
     </>
   )

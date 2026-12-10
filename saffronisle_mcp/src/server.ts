@@ -21,6 +21,8 @@ import rules from '../../lib/saffronisle_article_rules.js'
 import sources from '../../lib/saffronisle_sources.js'
 import { readLocalArticles } from './articles.ts'
 import { fetchSource } from './fetch_source.ts'
+import trends from '../../lib/saffronisle_trends.js'
+import { downloadCover, findImages, formatDownloaded, formatImages, formatTrends } from './research.ts'
 import {
   config,
   formatDraftList,
@@ -188,6 +190,79 @@ server.registerTool(
 // review page's Approve button and is not available here.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Topic ideas and cover photos
+// ---------------------------------------------------------------------------
+
+server.registerTool(
+  'saffronisle_get_trending_topics',
+  {
+    title: 'Find topic ideas',
+    description:
+      'Recent news that Indians moving to or living in Ireland may need an article about: the Irish Immigration ' +
+      'Service news feed (official) and Google News searches on visas, permits, students and the Indian community. ' +
+      'Each story says whether Saffron Isle already covers it (new / related / already covered). These are ideas, ' +
+      'not sources: immigration facts must still come from government pages.',
+    inputSchema: {
+      days: z.number().int().min(1).max(60).default(14).describe('How far back to look'),
+    },
+    annotations: { ...READ_ONLY, openWorldHint: true },
+  },
+  async ({ days }) => {
+    const { articles } = readLocalArticles()
+    const found = await trends.getTrendingTopics({ articles, today: publishDate.todayInSiteZone(), days })
+    return result(formatTrends(found, days), found)
+  }
+)
+
+server.registerTool(
+  'saffronisle_find_images',
+  {
+    title: 'Find a cover photo',
+    description:
+      'Searches Pexels for landscape photos big enough for a 1200×630 cover. Pexels photos are free to use on ' +
+      'the site; the photographer is credited under the photo. Needs SAFFRONISLE_PEXELS_KEY. Look at the previews ' +
+      'before choosing: no readable number plates, private people\'s faces or brand logos.',
+    inputSchema: {
+      query: z.string().min(2).describe('What the photo should show, e.g. "Dublin street rain" or "learner driver car"'),
+      perPage: z.number().int().min(1).max(20).default(8),
+    },
+    annotations: { ...READ_ONLY, openWorldHint: true },
+  },
+  async ({ query, perPage }) => {
+    try {
+      const list = await findImages(query, perPage)
+      return result(formatImages(query, list), { photos: list })
+    } catch (err) {
+      return failure(err instanceof Error ? err.message : String(err))
+    }
+  }
+)
+
+server.registerTool(
+  'saffronisle_download_image',
+  {
+    title: 'Download the chosen cover photo',
+    description:
+      'Downloads a Pexels photo chosen with saffronisle_find_images, cropped to 1200×630, to a folder on this ' +
+      'computer (not the repo). Returns the image entry to pass to saffronisle_save_draft unchanged, with the ' +
+      'credit, link and licence filled in.',
+    inputSchema: {
+      photoId: z.number().int().positive().describe('The photo id from saffronisle_find_images'),
+      slug: z.string().describe('The article slug; the photo is saved as /images/articles/<slug>.jpg'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  async ({ photoId, slug }) => {
+    try {
+      const downloaded = await downloadCover(photoId, slug)
+      return result(formatDownloaded(downloaded), downloaded)
+    } catch (err) {
+      return failure(err instanceof Error ? err.message : String(err))
+    }
+  }
+)
+
 const sourceSchema = z.object({
   url: z.string().url(),
   title: z.string().optional(),
@@ -310,6 +385,31 @@ server.registerTool(
 // ---------------------------------------------------------------------------
 
 server.registerPrompt(
+  'saffronisle_suggest_topics',
+  {
+    title: 'Suggest article topics',
+    description: 'Recent news worth an article, checked against what Saffron Isle already has.',
+    argsSchema: {},
+  },
+  () => ({
+    messages: [
+      {
+        role: 'user',
+        content: {
+          type: 'text',
+          text: `Suggest Saffron Isle article topics from recent news.
+
+1. Call saffronisle_get_trending_topics.
+2. Pick up to five stories that matter most to Indians moving to, studying in or living in Ireland. Prefer official notices and anything that changes what readers must do (fees, appointments, rules, deadlines).
+3. For each, say in one line why it matters, and whether to write a new article or update an existing one (name it).
+4. Ask me which one to write. Don't start writing until I choose; then use the saffronisle_write_article steps.`,
+        },
+      },
+    ],
+  })
+)
+
+server.registerPrompt(
   'saffronisle_write_article',
   {
     title: 'Write a Saffron Isle article',
@@ -334,8 +434,8 @@ Work through these steps, in order:
 1. Call saffronisle_check_existing_coverage with the topic. If the verdict is "update", tell me which article and ask whether to update it instead of writing a new one. Don't continue until I answer.
 2. Research. For anything about visas, stamps, IRP, permits, PPS, citizenship or other immigration rules, use saffronisle_fetch_source with requireGovernment: true and use only those pages for those facts. Note each URL and the date you read it. If a site refuses the fetch, ask me to paste the page.
 3. ${personalTip ? `Include this tip from Nethra, in her words: "${personalTip}"` : "Ask me for a personal tip or experience from Nethra to include. Don't publish purely generated text. If none is available, say so in the note to Nethra."}
-4. Write the .mdx file. If you are updating an existing article, start from saffronisle_get_article, keep the same slug and keep its original date: never change date on an update. Approval sets lastUpdated automatically and adds no new publish-log entry. Frontmatter: title (max 80 characters), description (max 160), date (today for a new article, YYYY-MM-DD, quoted), category, author "Nethra Bhaskar", coverImage, coverAlt, and for visa articles lastVerified. Link every government source inline. Visa articles end with a line saying the article is general information, not legal advice. Use ## for section headings and ### below them, never # (the page title is the only top-level heading, and the table of contents is built from ## and ###). For checklists use <ChecklistItem id="unique-id">text</ChecklistItem>, one per item, not typed boxes. You can also use <Callout type="tip|warning|info"> and <AffiliateCTA> (affiliate: true if used).
-5. Cover image: only use one with a licence that allows it (for example Unsplash or Pexels), and record the photographer, link and licence. If you don't have one, ask me. Never take images from Google Images or other sites.
+4. Write the .mdx file. If you are updating an existing article, start from saffronisle_get_article, keep the same slug and keep its original date: never change date on an update. Approval sets lastUpdated automatically and adds no new publish-log entry. Frontmatter: title (max 80 characters), description (max 160), date (today for a new article, YYYY-MM-DD, quoted), category, author "Nethra Bhaskar", coverImage, coverAlt, and lastVerified (the date you checked the facts against their sources; required in spirit for visa articles, and shown on the page as "Facts checked against official sources on …"). The sources you pass to save_draft are listed at the end of the article and the cover credit under the photo, automatically. Link every government source inline. Visa articles end with a line saying the article is general information, not legal advice. Use ## for section headings and ### below them, never # (the page title is the only top-level heading, and the table of contents is built from ## and ###). For checklists use <ChecklistItem id="unique-id">text</ChecklistItem>, one per item, not typed boxes. You can also use <Callout type="tip|warning|info"> and <AffiliateCTA> (affiliate: true if used).
+5. Cover image: use saffronisle_find_images, check the previews (no readable number plates, private people's faces or brand logos), then saffronisle_download_image and pass its "image" result to save_draft as it is. The credit appears under the photo automatically. If image search is not set up, ask me for a photo with a licence that allows it (Unsplash or Pexels) and its photographer, link and licence. Never take images from Google Images or other sites.
 6. Call saffronisle_validate_article and fix every error.
 7. Call saffronisle_save_draft with the sources, the image and a short note to Nethra. Tell me the review link.
 

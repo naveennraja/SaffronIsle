@@ -18,6 +18,14 @@ describe('createGitHub', () => {
   it('rejects a missing token or malformed repo', () => {
     expect(() => createGitHub({ token: '', repo: 'o/r' })).toThrow(/token/)
     expect(() => createGitHub({ token: 't', repo: 'nope' })).toThrow(/owner\/name/)
+    expect(() => createGitHub({ token: '  \n', repo: 'o/r' })).toThrow(/token/)
+  })
+
+  it('ignores spaces, tabs and line breaks pasted around the token and repo', async () => {
+    const { fn, calls } = fakeFetch({ 'GET /git/ref/heads/main': [200, { object: { sha: 'abc' } }] })
+    const gh = createGitHub({ token: ' t\n', repo: '\to/r ', fetch: fn })
+    expect(await gh.branchSha('main')).toBe('abc')
+    expect(calls[0].auth).toBe('Bearer t')
   })
 
   it('commits text and images atomically: blob, tree, commit, ref', async () => {

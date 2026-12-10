@@ -33,8 +33,9 @@ export interface ExistingArticle {
 }
 
 function githubEnv() {
-  const token = process.env.GITHUB_TOKEN
-  const repo = process.env.GITHUB_REPO
+  // Trimmed: a pasted value can carry an invisible tab or line break.
+  const token = process.env.GITHUB_TOKEN?.trim()
+  const repo = process.env.GITHUB_REPO?.trim()
   const missing = [!token && 'GITHUB_TOKEN', !repo && 'GITHUB_REPO'].filter(Boolean)
   if (missing.length) {
     throw new Error(`Missing env var(s) on the server: ${missing.join(', ')}`)
@@ -43,7 +44,7 @@ function githubEnv() {
 }
 
 function branch() {
-  return process.env.GITHUB_BRANCH || 'main'
+  return process.env.GITHUB_BRANCH?.trim() || 'main'
 }
 
 async function gh(
