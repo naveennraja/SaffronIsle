@@ -98,3 +98,20 @@ describe('validateDraft', () => {
     expect(report.errors.join('\n')).toMatch(/affiliate is not true/)
   })
 })
+
+describe('credit and sources fields', () => {
+  const base = (extra) =>
+    ['---', 'title: "T"', 'description: "D"', 'date: "2026-12-09"', 'category: "food-groceries"', 'author: "Nethra Bhaskar"',
+     'coverImage: "/images/articles/x.jpg"', 'coverAlt: "A"', extra, '---', '', 'Body.'].join('\n')
+
+  it('accepts well-formed values', async () => {
+    const r = await validateDraft(base('coverCredit: "A B on Unsplash"\ncoverCreditUrl: "https://unsplash.com/photos/x"\nsources: [{"url":"https://example.com","title":"E"}]'), { slug: 'x' })
+    expect(r.errors).toEqual([])
+  })
+
+  it('rejects values the article page could not show', async () => {
+    for (const bad of ['coverCredit: 3', 'coverCredit: "A"\ncoverCreditUrl: "http://x"', 'coverCreditUrl: "https://x"', 'sources: ["https://x"]', 'sources: [{"url":"ftp://x"}]']) {
+      expect((await validateDraft(base(bad), { slug: 'x' })).ok, bad).toBe(false)
+    }
+  })
+})

@@ -10,6 +10,7 @@ import { getSiteUrl } from '@/lib/utils'
 import { extractTocFromMdx } from '@/lib/toc'
 import { ArticleHeader } from '@/components/articles/ArticleHeader'
 import { ArticleBody } from '@/components/articles/ArticleBody'
+import { ArticleSources } from '@/components/articles/ArticleSources'
 import { TableOfContents } from '@/components/articles/TableOfContents'
 import { RelatedArticles } from '@/components/articles/RelatedArticles'
 import { NewsletterBanner } from '@/components/ui/NewsletterBanner'
@@ -120,6 +121,8 @@ export default async function ArticlePage({ params }: PageProps) {
           <div className="mx-auto max-w-2xl">
             <ArticleBody content={content} />
           </div>
+
+          <ArticleSources sources={article.sources} />
 
           {article.authorBio && (
             <aside className="mx-auto mt-10 max-w-2xl rounded-2xl border border-mist/60 bg-cream/60 p-6">

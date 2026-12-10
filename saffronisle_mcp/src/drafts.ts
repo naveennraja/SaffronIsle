@@ -24,7 +24,8 @@ const MAX_IMAGE_BYTES = 5_000_000
 // bypassing the rule that these tools never write to main.
 
 export function config() {
-  const token = process.env.SAFFRONISLE_GITHUB_TOKEN ?? ''
+  // Trimmed: a pasted value can carry an invisible tab or line break.
+  const token = process.env.SAFFRONISLE_GITHUB_TOKEN?.trim() ?? ''
   if (!token) {
     throw new Error(
       'SAFFRONISLE_GITHUB_TOKEN is not set. Create a fine-grained GitHub token for the SaffronIsle repo ' +
@@ -33,8 +34,8 @@ export function config() {
     )
   }
   return {
-    gh: github.createGitHub({ token, repo: process.env.SAFFRONISLE_GITHUB_REPO || 'naveennraja/SaffronIsle' }),
-    siteUrl: (process.env.SAFFRONISLE_SITE_URL || 'https://saffronisle.com').replace(/\/$/, ''),
+    gh: github.createGitHub({ token, repo: process.env.SAFFRONISLE_GITHUB_REPO?.trim() || 'naveennraja/SaffronIsle' }),
+    siteUrl: (process.env.SAFFRONISLE_SITE_URL?.trim() || 'https://saffronisle.com').replace(/\/$/, ''),
   }
 }
 

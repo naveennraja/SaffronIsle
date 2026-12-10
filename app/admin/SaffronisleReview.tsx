@@ -214,7 +214,9 @@ function DraftDetail({ number, onBack }: { number: number; onBack: () => void })
         <p className="mt-2 text-sm leading-relaxed text-gray-600">{d.description}</p>
         {d.isUpdate && (
           <p className="mt-2 text-xs text-gray-500">
-            This updates an article already on the site. It keeps its original date and shows &ldquo;Last updated&rdquo; with today&rsquo;s date.
+            {d.scheduledFor
+              ? <>This updates an article that is scheduled for {dateLabel(d.scheduledFor)} and not live yet. It stays scheduled.</>
+              : <>This updates an article already on the site. It keeps its original date and shows &ldquo;Last updated&rdquo; with today&rsquo;s date.</>}
           </p>
         )}
       </div>
@@ -382,7 +384,7 @@ function Decisions({
           number: draft.number,
           expectedSha: draft.headSha,
           note,
-          publishDate: draft.isUpdate ? '' : publishDate,
+          publishDate: draft.isUpdate && !draft.scheduledFor ? '' : publishDate,
           overwrite: action === 'approve' && confirmOverwrite,
         }),
       })
@@ -400,7 +402,7 @@ function Decisions({
         onDone({
           kind: 'approved',
           date: data.date,
-          scheduled: !data.isUpdate && data.date > today,
+          scheduled: Boolean(data.scheduled),
           isUpdate: Boolean(data.isUpdate),
           demo: data.demo ? { date: data.date, lastUpdated: data.lastUpdated, logRowAdded: data.logRowAdded } : undefined,
         })
@@ -446,14 +448,19 @@ function Decisions({
 
       {mode === 'approve' && (
         <div className="mt-5 space-y-4">
-          {draft.isUpdate ? (
+          {draft.isUpdate && !draft.scheduledFor ? (
             <p className="text-sm text-gray-600">
               This update goes live straight away. The article keeps its original date and shows today as &ldquo;Last updated&rdquo;.
             </p>
           ) : (
             <div>
               <label htmlFor="publish-date" className="mb-1.5 block text-sm font-medium text-forest">
-                Publish date <span className="font-normal text-gray-500">(leave empty to publish now)</span>
+                Publish date{' '}
+                <span className="font-normal text-gray-500">
+                  {draft.scheduledFor
+                    ? `(leave empty to keep ${dateLabel(draft.scheduledFor)})`
+                    : '(leave empty to publish now)'}
+                </span>
               </label>
               <input
                 id="publish-date"
@@ -469,6 +476,8 @@ function Decisions({
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
             {confirmOverwrite
               ? 'Approve and replace the newer live version'
+              : draft.scheduledFor
+                ? `Approve, scheduled for ${dateLabel(publishDate || draft.scheduledFor)}`
               : draft.isUpdate
                 ? 'Approve and update now'
                 : publishDate && publishDate > today

@@ -21,13 +21,14 @@ import type { ArticleMeta } from '@/lib/types'
 export async function reviewGitHub() {
   // Local only: sample drafts in memory, see lib/saffronisle_demo.js.
   if (demo.isDemoMode()) return demo.demoGitHub()
-  const token = process.env.GITHUB_TOKEN
-  const repo = process.env.GITHUB_REPO
+  // Trimmed: a pasted value can carry an invisible tab or line break.
+  const token = process.env.GITHUB_TOKEN?.trim()
+  const repo = process.env.GITHUB_REPO?.trim()
   if (!token || !repo) throw new Error('Missing env var(s) on the server: GITHUB_TOKEN, GITHUB_REPO')
   return github.createGitHub({ token, repo })
 }
 
-export const baseBranch = () => process.env.GITHUB_BRANCH || 'main'
+export const baseBranch = () => process.env.GITHUB_BRANCH?.trim() || 'main'
 
 /** Local demo mode (sample drafts in memory). Never true in production. */
 export const isDemo = () => demo.isDemoMode()
@@ -42,6 +43,7 @@ export async function loadDraftForReview(number: number) {
   const report = await rules.validateDraft(draft.mdx, { slug: draft.meta.slug })
   const { data } = matter(draft.mdx)
   const liveChanged = draft.open ? await drafts.liveChangedSinceDraft(gh, draft.meta, baseBranch()) : false
+  const scheduledFor = draft.meta.replaces ? await drafts.scheduledLiveDate(gh, draft.meta, baseBranch()) : ''
   return {
     number: draft.number,
     open: draft.open,
@@ -55,6 +57,8 @@ export async function loadDraftForReview(number: number) {
     replaces: draft.meta.replaces,
     /** Updates an article already on the site: keeps its date, publishes at once. */
     isUpdate: Boolean(draft.meta.replaces),
+    /** For an update: the date the article is scheduled for, if it is not live yet, else ''. */
+    scheduledFor,
     /** The live article changed after this draft began; approving would replace that edit. */
     liveChanged,
     revision: draft.meta.revision,
