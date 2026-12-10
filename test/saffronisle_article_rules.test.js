@@ -121,9 +121,21 @@ describe('a missing or wrong category', () => {
 
   it('is explained without a placeholder path', async () => {
     const missing = (await validateDraft(draft(''), { slug: 'x' })).errors.join(' ')
-    expect(missing).toMatch(/has no category\. Add one of: .*visa/)
+    expect(missing).toMatch(/missing required frontmatter field: category \(one of: .*visa/)
     const wrong = (await validateDraft(draft('category: "cars"'), { slug: 'x' })).errors.join(' ')
     expect(wrong).toMatch(/invalid category "cars"/)
     expect(missing + wrong).not.toContain('?')
+  })
+
+  it('does not hide other problems: every one is listed at once', async () => {
+    const bad = ['---', `title: "${'t'.repeat(81)}"`, 'date: 2026-12-09', 'coverImage: "https://x.test/a.jpg"', '---', ''].join('\n')
+    const { errors } = await validateDraft(bad, { slug: 'x' })
+    for (const expected of [/field: description/, /field: category/, /field: author/, /field: coverAlt/, /field: date \(it must be text in quotes\)/, /title exceeds 80/, /coverImage must be a path/, /body is empty/]) {
+      expect(errors.filter((e) => expected.test(e)), String(expected)).toHaveLength(1)
+    }
+  })
+
+  it('reports unreadable frontmatter on its own', async () => {
+    expect((await validateDraft('---\ntitle: "unclosed\n---\n', { slug: 'x' })).errors).toHaveLength(1)
   })
 })

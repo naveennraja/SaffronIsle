@@ -68,7 +68,7 @@ export function formatTrends(found: TrendResult, days: number): string {
         : VERDICT.new
       lines.push(
         `  • ${t.official ? 'OFFICIAL: ' : ''}${t.title}`,
-        `    ${[t.publishedOn, t.sources.length > 1 ? `${t.sources.length} sources` : t.publisher].filter(Boolean).join(' · ')}`,
+        `    ${[t.publishedOn, t.sources.length > 1 ? `${t.storyCount} stories from ${t.sources.length} outlets` : t.publisher].filter(Boolean).join(' · ')}`,
         `    Saffron Isle: ${cov}`,
         ...(t.sources.length > 1 ? t.sources.slice(0, 5).map((s) => `      - ${s.publisher}: ${s.title} (${s.publishedOn})\n        ${s.url}`) : [`    ${t.url}`]),
         ...(t.sources.length > 5 ? [`      … and ${t.sources.length - 5} more`] : []),

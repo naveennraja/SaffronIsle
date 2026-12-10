@@ -131,7 +131,7 @@ describe('grouping', () => {
       story('Irish citizenship to need eight years under new bill', '10'),
       story('Ireland allows travel on expired IRP cards', '08'),
     ])
-    expect(items.map((i) => [i.official, i.sources.length])).toEqual([[true, 2], [false, 2]])
+    expect(items.map((i) => [i.official, i.storyCount])).toEqual([[true, 2], [false, 2]])
     expect(items[0].title).toMatch(/^ISD/)
     expect(items[1].title).toMatch(/eight years/)
   })
@@ -143,5 +143,68 @@ describe('grouping', () => {
       story('Irish visa fees rise', '09'),
     ])
     expect(items).toHaveLength(3)
+  })
+})
+
+describe('real headlines', () => {
+  /** [title, publisher][], newest first. */
+  const run = async (list, gov = '<rss></rss>') => {
+    const feeds = [
+      { id: 'gov', name: 'Immigration Service', url: 'https://gov.test', official: true },
+      { id: 'news', name: 'News', url: 'https://news.test', official: false },
+    ]
+    const items = list.map(([title, source], i) => ({ title, source, link: `https://news.test/${i}`, date: `2026-12-10T10:${59 - i}:00Z` }))
+    const fetch = async (url) => ({ ok: true, status: 200, text: async () => (url.includes('gov') ? gov : rss(items)) })
+    return (await getTrendingTopics({ articles: [], today: '2026-12-10', feeds, fetch })).items
+  }
+
+  it('puts every expired-card travel story under the official notice', async () => {
+    const gov =
+      '<rss><item><title>ISD announces initiative to facilitate customers travelling during the Christmas and new-year period</title>' +
+      '<link>https://www.irishimmigration.ie/n</link><pubDate>2026-11-26T09:00:00Z</pubDate>' +
+      '<description><![CDATA[<p>It may take 15 business days to receive an Irish Residence Permit (IRP) card.</p>]]></description></item></rss>'
+    const items = await run([
+      ['Ireland Issues Travel Notice Allowing Expired Cards for Christmas and New Year Travel', 'A'],
+      ['Ireland Allows Foreign Residents to Travel With Expired Permits Under 2 Conditions', 'B'],
+      ['Ireland Issues Urgent Travel Notice to Foreigners: What Ghanaians Should Know', 'C'],
+      ['Ireland is Allowing Expired IRP Cards Till January 2027', 'D'],
+      ['Irish airports expect record Christmas travel', 'E'],
+    ], gov)
+    expect(items.map((i) => [i.official, i.storyCount])).toEqual([[true, 5], [false, 1]])
+  })
+
+  it('makes one topic of work permits', async () => {
+    const items = await run([
+      ["Ireland's General Employment Permit needs a €36,605 salary", 'A'],
+      ['Ireland Stops Accepting Work Permit Applications from Foreigners in 1 Occupation', 'B'],
+      ["Ireland's critical skills employment permit: Full list of available jobs", 'C'],
+      ['Ireland Makes More Jobs Eligible for Foreign Workers', 'D'],
+      ['Ireland Opens 300 Seasonal Employment Permits for 2027', 'E'],
+    ])
+    expect(items.map((i) => i.storyCount)).toEqual([5])
+  })
+
+  it('drops sport, crime and blocked outlets', async () => {
+    const items = await run([
+      ['Carla Ward reveals Ireland citizenship hopes after World Cup qualification', 'The Irish Sun'],
+      ['Visa assistance from Ireland, the main burden is on these countries', 'Bota Sot'],
+      ['Indian student killed in Dublin crash', 'RTE.ie'],
+      ['Dublin rents rise again', 'RTE.ie'],
+    ])
+    expect(items.map((i) => i.title)).toEqual(['Dublin rents rise again'])
+  })
+
+  it('ranks an outlet that floods the results last, and lists it once per topic', async () => {
+    const items = await run([
+      ['Ireland Shuts Work Permit Route in 4 Occupations', 'Legit.ng'],
+      ['Ireland Stops Work Permit Applications', 'Legit.ng'],
+      ['Ireland passport news', 'Legit.ng'],
+      ['Ireland tax refunds explained', 'Legit.ng'],
+      ['Ireland housing shortage figures', 'Legit.ng'],
+      ['Ireland employment permit fees', 'Fragomen'],
+      ['Dublin rents rise again', 'RTE.ie'],
+    ])
+    expect(items.slice(0, 2).map((i) => [i.publisher, i.sources.length, i.storyCount])).toEqual([['Fragomen', 2, 3], ['RTE.ie', 1, 1]])
+    expect(items.slice(2).map((i) => i.publisher)).toEqual(['Legit.ng', 'Legit.ng'])
   })
 })
