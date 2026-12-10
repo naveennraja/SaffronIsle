@@ -121,6 +121,15 @@ export function formatFeedback(slug: string, fb: NonNullable<Awaited<ReturnType<
   if (fb.status === 'changes requested') {
     lines.push('', 'Next: make the changes, then call saffronisle_revise_draft with a short note saying what changed.')
   }
+  if (fb.mdx) {
+    lines.push(
+      '',
+      'The draft as it is now. Revise from this text, not an older copy, and keep every <ArticleImage> line whose file',
+      'is called photo-….jpg: Nethra added those photos, and a revision that drops one is refused.',
+      '',
+      fb.mdx
+    )
+  }
   return lines.join('\n')
 }
 
